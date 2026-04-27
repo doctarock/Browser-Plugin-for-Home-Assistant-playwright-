@@ -1,0 +1,38 @@
+# Node dependencies
+node_modules/
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Editor directories
+.vscode/
+.idea/
+
+# Environment files
+.env
+.env.*
+
+# Local observer runtime and generated output
+.derpy-observer-runtime/
+.observer-runtime/
+observer-output/
+observer-input/
+
+# Playwright artifacts
+playwright-report/
+
+# Temporary files
+*.log
+*.tmp
+*.cache
+
+# Package lock files if managing dependencies elsewhere
+package-lock.json
+yarn.lock
+pnpm-lock.yaml

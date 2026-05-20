@@ -29,6 +29,7 @@ export function createBrowserDaemon() {
   let page = null;
   let idleTimer = null;
   let lastUsedAt = 0;
+  const consoleErrors = [];
 
   function resetIdleTimer() {
     if (idleTimer) clearTimeout(idleTimer);
@@ -50,6 +51,12 @@ export function createBrowserDaemon() {
         userAgent: "Mozilla/5.0 (compatible; OpenClawBrowser/1.0)"
       });
       page = await context.newPage();
+      page.on("console", (msg) => {
+        if (msg.type() === "error") {
+          consoleErrors.push({ text: msg.text(), time: Date.now() });
+          if (consoleErrors.length > 200) consoleErrors.shift();
+        }
+      });
     }
     resetIdleTimer();
     return page;
@@ -160,7 +167,8 @@ export function createBrowserDaemon() {
 
   async function evaluateJs(expression) {
     const p = await ensureBrowser();
-    const result = await p.evaluate(expression);
+    // Wrap in async IIFE so statement-style code (let x = 1; return x) works
+    const result = await p.evaluate(`(async () => { ${expression} })()`);
     return { result };
   }
 
@@ -237,13 +245,20 @@ export function createBrowserDaemon() {
     return { typed: text.length + " chars into " + selector };
   }
 
-  async function checkConsoleErrors() {
-    const errors = [];
+  function checkConsoleErrors({ clear = false } = {}) {
+    const snapshot = consoleErrors.slice();
+    if (clear) consoleErrors.length = 0;
+    return snapshot;
+  }
+
+  async function keyPress(key, { selector = "" } = {}) {
     const p = await ensureBrowser();
-    p.on("console", (msg) => {
-      if (msg.type() === "error") errors.push(msg.text());
-    });
-    return errors;
+    if (selector) {
+      await p.locator(selector).press(key);
+    } else {
+      await p.keyboard.press(key);
+    }
+    return { pressed: key };
   }
 
   async function getPageMetrics() {
@@ -283,6 +298,7 @@ export function createBrowserDaemon() {
     waitForSelector,
     hover,
     type,
+    keyPress,
     checkConsoleErrors,
     getPageMetrics,
     shutdown,

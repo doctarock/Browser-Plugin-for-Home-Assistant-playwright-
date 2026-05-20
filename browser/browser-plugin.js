@@ -39,7 +39,8 @@ export function createBrowserPlugin(options = {}) {
       "browser_evaluate_js", "browser_scroll", "browser_hover", "browser_type",
       "browser_select", "browser_wait_for", "browser_go_back", "browser_go_forward",
       "browser_reload", "browser_get_cookies", "browser_get_metrics",
-      "browser_export_pdf", "browser_current_url", "browser_shutdown"
+      "browser_export_pdf", "browser_current_url", "browser_shutdown",
+      "browser_key_press", "browser_get_console_errors", "browser_get_accessibility"
     ]);
 
     if (!BROWSER_TOOLS.has(name)) return payload;
@@ -154,6 +155,19 @@ export function createBrowserPlugin(options = {}) {
         await d.shutdown();
         daemon = null;
         result = { shutdown: true };
+
+      } else if (name === "browser_key_press") {
+        const key = String(args.key || "").trim();
+        if (!key) throw new Error("key is required");
+        result = await d.keyPress(key, { selector: String(args.selector || "").trim() });
+
+      } else if (name === "browser_get_console_errors") {
+        const errors = d.checkConsoleErrors({ clear: args.clear === true });
+        result = { errors, count: errors.length };
+
+      } else if (name === "browser_get_accessibility") {
+        const snapshot = await d.getAccessibility();
+        result = { snapshot };
       }
 
       return { ...payload, handled: true, result };
@@ -165,7 +179,7 @@ export function createBrowserPlugin(options = {}) {
           error: true,
           message: String(error?.message || error || "browser error"),
           hint: error?.message?.includes("not installed")
-            ? "Install Playwright: cd openclaw-observer && npm install playwright && npx playwright install chromium"
+            ? "Install Playwright: cd nova-observer && npm install playwright && npx playwright install chromium"
             : undefined
         }
       };
@@ -302,6 +316,24 @@ export function createBrowserPlugin(options = {}) {
     {
       name: "browser_shutdown",
       description: "Shut down the browser daemon to free resources. It will restart on the next browser tool call.",
+      scopes: ["worker"],
+      parameters: {}
+    },
+    {
+      name: "browser_key_press",
+      description: "Press a keyboard key, optionally focused on an element. Supports Playwright key names: Enter, Tab, Escape, ArrowDown, Control+A, etc.",
+      scopes: ["worker"],
+      parameters: { key: "string (required) — Playwright key name e.g. Enter, Tab, Escape, ArrowDown, Control+C", selector: "string — focus this element before pressing (optional)" }
+    },
+    {
+      name: "browser_get_console_errors",
+      description: "Return JavaScript console errors captured since the browser was last started. Pass clear:true to flush the buffer after reading.",
+      scopes: ["worker"],
+      parameters: { clear: "boolean — flush the error buffer after returning (default false)" }
+    },
+    {
+      name: "browser_get_accessibility",
+      description: "Return the ARIA accessibility tree snapshot of the current page. Useful for understanding page structure without parsing raw HTML.",
       scopes: ["worker"],
       parameters: {}
     }
